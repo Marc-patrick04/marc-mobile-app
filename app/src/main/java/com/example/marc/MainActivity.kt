@@ -10,16 +10,24 @@ import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.marc.content.MobileContent
+import com.example.marc.content.MobileContentApi
 import com.example.marc.update.UpdateInfo
 import com.example.marc.update.UpdateManager
 import java.io.File
@@ -32,19 +40,27 @@ class MainActivity : ComponentActivity() {
     private var availableUpdate by mutableStateOf<UpdateInfo?>(null)
     private var downloadProgress by mutableStateOf<Int?>(null)
     private var downloadError by mutableStateOf<String?>(null)
+    private var mobileContent by mutableStateOf<MobileContent?>(null)
+    private var contentLoadFailed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Marc v${BuildConfig.VERSION_NAME}",
-                    fontSize = 24.sp
-                )
+            when {
+                mobileContent != null -> ContentScreen(mobileContent!!)
+                contentLoadFailed -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Unable to load Reverence Worship content.")
+                }
+                else -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Loading Reverence Worship content…")
+                }
             }
 
             availableUpdate?.let { update ->
@@ -84,6 +100,44 @@ class MainActivity : ComponentActivity() {
         }
 
         checkForUpdate()
+        loadMobileContent()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ContentScreen(content: MobileContent) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            item { Text("Reverence Worship", fontSize = 26.sp) }
+            item { Text("App version ${BuildConfig.VERSION_NAME}", modifier = Modifier.padding(bottom = 16.dp)) }
+
+            item { Text("Events", fontSize = 20.sp) }
+            items(content.events, key = { it.id }) { event ->
+                ContentCard(event.title, "${event.description}\n${event.startsAt}")
+            }
+
+            item { Text("Videos", fontSize = 20.sp, modifier = Modifier.padding(top = 16.dp)) }
+            items(content.videos, key = { it.id }) { video ->
+                ContentCard(video.title, video.url)
+            }
+
+            item { Text("Images", fontSize = 20.sp, modifier = Modifier.padding(top = 16.dp)) }
+            items(content.images, key = { it.id }) { image ->
+                ContentCard(image.title, image.imageUrl)
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ContentCard(title: String, detail: String) {
+        Card(modifier = Modifier.padding(top = 8.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(title, fontSize = 18.sp)
+                Text(detail, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 
     private fun checkForUpdate() {
@@ -95,6 +149,14 @@ class MainActivity : ComponentActivity() {
             if (update != null) {
                 runOnUiThread { availableUpdate = update }
             }
+        }.start()
+    }
+
+    private fun loadMobileContent() {
+        Thread {
+            runCatching { MobileContentApi.load() }
+                .onSuccess { content -> runOnUiThread { mobileContent = content } }
+                .onFailure { runOnUiThread { contentLoadFailed = true } }
         }.start()
     }
 
