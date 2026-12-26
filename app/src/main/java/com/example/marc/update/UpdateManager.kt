@@ -27,13 +27,13 @@ object UpdateManager {
             connection.setRequestProperty(
                 "Accept", "application/vnd.github+json"
             )
+            connection.setRequestProperty("User-Agent", "Marc-Android-App")
 
             if (connection.responseCode != 200) {
                 return null
             }
 
-            val response = connection.inputStream
-                .bufferedReader().use { it.readText() }
+            val response = connection.inputStream.bufferedReader().use { it.readText() }
 
             val json = JSONObject(response)
 
@@ -69,8 +69,8 @@ object UpdateManager {
 
     private fun isNewer(latest: String, current: String): Boolean {
 
-        val a = latest.split(".").map { it.toInt() }
-        val b = current.split(".").map { it.toInt() }
+        val a = latest.versionParts()
+        val b = current.versionParts()
 
         for (i in 0 until maxOf(a.size, b.size)) {
 
@@ -82,4 +82,9 @@ object UpdateManager {
 
         return false
     }
+
+    private fun String.versionParts(): List<Int> =
+        substringBefore('-')
+            .split('.')
+            .map { it.toIntOrNull() ?: 0 }
 }
