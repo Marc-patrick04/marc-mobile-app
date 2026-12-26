@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Your app has been successfully updated!",
+                    text = "Your app has been successfully updated!v1.3.1",
                     fontSize = 24.sp
                 )
             }
